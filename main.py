@@ -19,9 +19,9 @@ def bits(x):
 def sq(b): return b.bit_length()-1
 def jf(L,side,bit,king,path,cm,ck,out):
  o=2-2*side;i=2*side+king
- en=L[o]|L[o+1];em=~(L[0]|L[1]|L[2]|L[3])&F
+ em=~(L[0]|L[1]|L[2]|L[3])&F
  for D in (ALL if king else (UL,UR) if side==0 else (DL,DR)):
-  mid=D(bit)&en;land=D(mid)&em
+  mid=D(bit)&(L[o]|L[o+1]);land=D(mid)&em
   if not land: continue
   L[i]^=bit|land
   w=1 if mid&L[o+1] else 0
@@ -56,8 +56,8 @@ def au(L,side,m,u):
  else: L[o]&=~cm;L[o+1]&=~ck
 def ev(L):
  return sum(t[sq(bit)] for i,t in enumerate(VT) for bit in bits(L[i]))
-TT={};ND=[0];BUD=30000
-class TO(Exception): pass
+TT={};ND=[0];TOT=[0];BUD=30000
+TO=Exception
 def O(ms,ttm):
  return sorted(ms,key=lambda m:-(m[1].bit_count()+3*m[2].bit_count()+10**7*(m==ttm)))
 def S(L,side,dep,a,b,nc,ply):
@@ -78,12 +78,11 @@ def S(L,side,dep,a,b,nc,ply):
   if a>=b: return v
  a0=a;best=-10**9;bm=None
  if len(ms)>1: ms=O(ms,ttm)
- for j,m in enumerate(ms):
+ for m in ms:
   nd=dep-1 if not cap or dep>0 else 0
   ncc=0 if m[1]|m[2] else nc+1
   au(L,side,m,0)
-  v=-S(L,1-side,nd,-b if j==0 else -a-1,-a,ncc,ply+1)
-  if j and a<v<b: v=-S(L,1-side,nd,-b,-a,ncc,ply+1)
+  v=-S(L,1-side,nd,-b,-a,ncc,ply+1)
   au(L,side,m,1)
   if v>best: best,bm=v,m
   if v>a:
@@ -92,8 +91,11 @@ def S(L,side,dep,a,b,nc,ply):
  TT[key]=(dep,best,0 if a0<best<b else 2 if best<=a0 else 1,bm)
  return best
 def C(L,side,nc,legal):
+ global BUD
  ms=M(L,side)
  if not ms: return legal[0]
+ BUD=21000-550*sum(map(int.bit_count,L))
+ if TOT[0]>6500000: BUD=4500
  ND[0]=0;chosen=ms[0]
  try:
   for dep in range(1,40):
@@ -105,6 +107,7 @@ def C(L,side,nc,legal):
     if v>a: a,cur=v,m
    chosen=cur or chosen
  except TO: pass
+ TOT[0]+=ND[0]
  s="".join(NM[q] for q in chosen[0])
  return s if s in legal else legal[0]
 def P(r,o):
