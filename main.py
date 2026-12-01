@@ -8,7 +8,7 @@ D=((1,1),(-1,1),(1,-1),(-1,-1))
 NB=[[ID(x+a,y+b) for a,b in D] for x,y in XY]
 JB=[[ID(x+2*a,y+2*b) for a,b in D] for x,y in XY]
 MIR=[ID(x,7-y) for x,y in XY]
-MB=[4*y+(10 if y==6 else 3 if y==0 else 0)+(3 if 2<=x<=5 else 0) for x,y in XY]
+MB=[5*y+(12 if y==6 else 3 if y==0 else 0)+(3 if 2<=x<=5 else 0) for x,y in XY]
 KB=[8-abs(2*x-7)//2-abs(2*y-7)//2 for x,y in XY]
 VAL=(0,100,300,100,300)
 def caps(B,s,path,cp,out):
@@ -48,16 +48,17 @@ def ev(B):
  s=0
  for i,x in enumerate(B):
   if x==1: s+=100+MB[i]
-  elif x==2: s+=300+KB[i]
+  elif x==2: s+=280+KB[i]
   elif x==3: s-=100+MB[MIR[i]]
-  elif x==4: s-=300+KB[i]
+  elif x==4: s-=280+KB[i]
  return s
-TT={};ND=[0];BUD=12000
+TT={};ND=[0];BUD=12000;KL={}
 class TO(Exception): pass
-def order(B,ms,ttm):
+def order(B,ms,ttm,kl=None):
  def k(m):
   v=sum(VAL[B[c]] for c in m[1])*4
   if m==ttm: v+=10**7
+  elif kl and m in kl: v+=5000
   elif not m[1] and ((B[m[0][0]]==1 and m[0][-1]>27) or (B[m[0][0]]==3 and m[0][-1]<4)): v+=60
   return -v
  return sorted(ms,key=k)
@@ -78,19 +79,30 @@ def S(B,side,dep,a,b,nc,ply):
   if f==1: a=max(a,v)
   else: b=min(b,v)
   if a>=b: return v
- a0=a;best=-10**9;bm=None
- for m in order(B,ms,ttm):
+ a0=a;best=-10**9;bm=None;first=True
+ for m in order(B,ms,ttm,KL.get(ply)):
   st=do(B,m)
-  v=-S(B,1-side,dep-1 if not cap or dep>0 else 0,-b,-a,0 if m[1] else nc+1,ply+1)
+  nd=dep-1 if not cap or dep>0 else 0
+  ncc=0 if m[1] else nc+1
+  if first:
+   v=-S(B,1-side,nd,-b,-a,ncc,ply+1);first=False
+  else:
+   v=-S(B,1-side,nd,-a-1,-a,ncc,ply+1)
+   if a<v<b: v=-S(B,1-side,nd,-b,-a,ncc,ply+1)
   undo(B,m,st)
   if v>best: best,bm=v,m
-  if v>a: a=v
-  if a>=b: break
+  if v>a:
+   a=v
+   if a>=b:
+    if not m[1]:
+     kk=KL.setdefault(ply,[])
+     if m not in kk: kk.insert(0,m);del kk[2:]
+    break
  TT[key]=(dep,best,0 if a0<best<b else 1 if best<=a0 else 2,bm)
  return best
 def choose(B,side,nc,legal):
  ms=moves(B,side)
- ND[0]=0;chosen=ms[0]
+ ND[0]=0;KL.clear();chosen=ms[0]
  try:
   for dep in range(1,40):
    a=-10**9;cur=None
