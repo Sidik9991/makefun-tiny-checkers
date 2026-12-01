@@ -98,7 +98,7 @@ def S(B,side,dep,a,b,nc,ply):
      kk=KL.setdefault(ply,[])
      if m not in kk: kk.insert(0,m);del kk[2:]
     break
- TT[key]=(dep,best,0 if a0<best<b else 1 if best<=a0 else 2,bm)
+ TT[key]=(dep,best,0 if a0<best<b else 2 if best<=a0 else 1,bm)
  return best
 def choose(B,side,nc,legal):
  ms=moves(B,side)
