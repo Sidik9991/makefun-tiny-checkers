@@ -2,129 +2,121 @@ import os,json,urllib.request as R
 E=os.environ["MAKEFUN_ENV_URL"]
 XY=[(2*(i%4)+(i//4&1),i//4) for i in range(32)]
 NM=[chr(97+x)+str(y+1) for x,y in XY]
-def ID(x,y):
- return y*4+(x-(y&1))//2 if 0<=x<8 and 0<=y<8 else -1
-D=((1,1),(-1,1),(1,-1),(-1,-1))
-NB=[[ID(x+a,y+b) for a,b in D] for x,y in XY]
-JB=[[ID(x+2*a,y+2*b) for a,b in D] for x,y in XY]
-MIR=[ID(x,7-y) for x,y in XY]
-MB=[5*y+(12 if y==6 else 3 if y==0 else 0)+(3 if 2<=x<=5 else 0) for x,y in XY]
+MIR=[(7-y)*4+(x-((7-y)&1))//2 for x,y in XY]
+MB=[5*y+(12*(y==6) or 3*(y==0))+3*(1<x<6) for x,y in XY]
 KB=[8-abs(2*x-7)//2-abs(2*y-7)//2 for x,y in XY]
-VAL=(0,100,300,100,300)
-def caps(B,s,path,cp,out):
- x=B[s];foe=(3,4) if x<3 else (1,2)
- dirs=(0,1) if x==1 else (2,3) if x==3 else (0,1,2,3)
- for d in dirs:
-  n=NB[s][d];l=JB[s][d]
-  if n>=0 and l>=0 and B[n] in foe and not B[l]:
-   v=B[n];B[n]=0;B[s]=0;B[l]=x
-   if (x==1 and l>27) or (x==3 and l<4): out.append((path+[l],cp+[n]))
-   else:
-    m=len(out);caps(B,l,path+[l],cp+[n],out)
-    if len(out)==m: out.append((path+[l],cp+[n]))
-   B[n]=v;B[s]=x;B[l]=0
-def moves(B,side):
- own=(1,2) if side==0 else (3,4);out=[]
- for s in range(32):
-  if B[s] in own: caps(B,s,[s],[],out)
+VT=([100+v for v in MB],[280+v for v in KB],[-100-MB[MIR[i]] for i in range(32)],[-280-v for v in KB])
+F=0xFFFFFFFF;EV=0x0F0F0F0F;OD=0xF0F0F0F0;AF=0x01010101;HF=0x80808080
+def UL(x): return ((x&EV&~AF)<<3|(x&OD&~AF)<<4)&F
+def UR(x): return ((x&EV&~HF)<<4|(x&OD&~HF)<<5)&F
+def DL(x): return (x&EV&~AF)>>5|(x&OD&~AF)>>4
+def DR(x): return (x&EV&~HF)>>4|(x&OD&~HF)>>3
+ALL=(UL,UR,DL,DR)
+PR=((UL,DR),(UR,DL),(DL,UR),(DR,UL))
+def bits(x):
+ while x:
+  b=x&-x;yield b;x^=b
+def sq(b): return b.bit_length()-1
+def jf(L,side,bit,king,path,cm,ck,out):
+ o=2-2*side;i=2*side+king
+ en=L[o]|L[o+1];em=~(L[0]|L[1]|L[2]|L[3])&F
+ for D in (ALL if king else (UL,UR) if side==0 else (DL,DR)):
+  mid=D(bit)&en;land=D(mid)&em
+  if not land: continue
+  L[i]^=bit|land
+  w=1 if mid&L[o+1] else 0
+  L[o+w]^=mid;nm,nk=(cm,ck|mid) if w else (cm|mid,ck)
+  cw=not king and (land>>28 if side==0 else land&15);np=path+[sq(land)];n=len(out)
+  if not cw: jf(L,side,land,king,np,nm,nk,out)
+  if len(out)==n: out.append((np,nm,nk,king,1 if cw else 0))
+  L[i]^=bit|land
+  L[o+w]|=mid
+def M(L,side):
+ out=[];o=2-2*side
+ en=L[o]|L[o+1];em=~(L[0]|L[1]|L[2]|L[3])&F
+ men,kings=L[2*side:2*side+2]
+ prs=PR if side==0 else (PR[2],PR[3],PR[0],PR[1])
+ src=0
+ for (D,I),pp in zip(prs,(men|kings,)*2+(kings,)*2): src|=I(I(D(D(pp)&en)&em)&en)
+ for bit in bits(src&(men|kings)):
+  jf(L,side,bit,1 if bit&kings else 0,[sq(bit)],0,0,out)
  if out: return out
- for s in range(32):
-  x=B[s]
-  if x in own:
-   for d in ((0,1) if x==1 else (2,3) if x==3 else (0,1,2,3)):
-    n=NB[s][d]
-    if n>=0 and not B[n]: out.append(([s,n],[]))
- return out
-def do(B,m):
- p,cp=m;x=B[p[0]];vs=[B[c] for c in cp]
- for c in cp: B[c]=0
- B[p[0]]=0
- B[p[-1]]=2 if x==1 and p[-1]>27 else 4 if x==3 and p[-1]<4 else x
- return x,vs
-def undo(B,m,st):
- p,cp=m;x,vs=st;B[p[-1]]=0;B[p[0]]=x
- for c,v in zip(cp,vs): B[c]=v
-def ev(B):
- s=0
- for i,x in enumerate(B):
-  if x==1: s+=100+MB[i]
-  elif x==2: s+=280+KB[i]
-  elif x==3: s-=100+MB[MIR[i]]
-  elif x==4: s-=280+KB[i]
- return s
-TT={};ND=[0];BUD=12000;KL={}
+ qui=[]
+ for king,pp,ps in ((0,men,prs[:2]),(1,kings,PR)):
+  for D,I in ps:
+   for t in bits(D(pp)&em):
+    qui.append(([sq(I(t)),sq(t)],0,0,king,not king and (t>>28 if side==0 else t&15)))
+ return qui
+def au(L,side,m,u):
+ p,cm,ck,king,crown=m
+ s=1<<p[0];d=1<<p[-1];i=2*side+king;o=2-2*side
+ if crown: L[i]^=s;L[i+1]^=d
+ else: L[i]^=s|d
+ if u: L[o]|=cm;L[o+1]|=ck
+ else: L[o]&=~cm;L[o+1]&=~ck
+def ev(L):
+ return sum(t[sq(bit)] for i,t in enumerate(VT) for bit in bits(L[i]))
+TT={};ND=[0];BUD=30000
 class TO(Exception): pass
-def order(B,ms,ttm,kl=None):
- def k(m):
-  v=sum(VAL[B[c]] for c in m[1])*4
-  if m==ttm: v+=10**7
-  elif kl and m in kl: v+=5000
-  elif not m[1] and ((B[m[0][0]]==1 and m[0][-1]>27) or (B[m[0][0]]==3 and m[0][-1]<4)): v+=60
-  return -v
- return sorted(ms,key=k)
-def S(B,side,dep,a,b,nc,ply):
+def O(ms,ttm):
+ return sorted(ms,key=lambda m:-(m[1].bit_count()+3*m[2].bit_count()+10**7*(m==ttm)))
+def S(L,side,dep,a,b,nc,ply):
  ND[0]+=1
  if ND[0]>BUD: raise TO
  if nc>=40: return 0
- ms=moves(B,side)
+ ms=M(L,side)
  if not ms: return -99999+ply
- cap=bool(ms[0][1])
+ cap=bool(ms[0][1]|ms[0][2])
  if dep<=0 and not cap:
-  s=ev(B);return s if side==0 else -s
- key=(bytes(B),side)
+  return ev(L) if side==0 else -ev(L)
+ key=(*L,side)
  hit=TT.get(key);ttm=None
  if hit and hit[0]>=dep:
-  v,f,ttm=hit[1],hit[2],hit[3]
+  v,f,ttm=hit[1:]
   if f==0: return v
-  if f==1: a=max(a,v)
-  else: b=min(b,v)
+  a,b=(max(a,v),b) if f==1 else (a,min(b,v))
   if a>=b: return v
- a0=a;best=-10**9;bm=None;first=True
- for m in order(B,ms,ttm,KL.get(ply)):
-  st=do(B,m)
+ a0=a;best=-10**9;bm=None
+ if len(ms)>1: ms=O(ms,ttm)
+ for j,m in enumerate(ms):
   nd=dep-1 if not cap or dep>0 else 0
-  ncc=0 if m[1] else nc+1
-  if first:
-   v=-S(B,1-side,nd,-b,-a,ncc,ply+1);first=False
-  else:
-   v=-S(B,1-side,nd,-a-1,-a,ncc,ply+1)
-   if a<v<b: v=-S(B,1-side,nd,-b,-a,ncc,ply+1)
-  undo(B,m,st)
+  ncc=0 if m[1]|m[2] else nc+1
+  au(L,side,m,0)
+  v=-S(L,1-side,nd,-b if j==0 else -a-1,-a,ncc,ply+1)
+  if j and a<v<b: v=-S(L,1-side,nd,-b,-a,ncc,ply+1)
+  au(L,side,m,1)
   if v>best: best,bm=v,m
   if v>a:
    a=v
-   if a>=b:
-    if not m[1]:
-     kk=KL.setdefault(ply,[])
-     if m not in kk: kk.insert(0,m);del kk[2:]
-    break
+   if a>=b: break
  TT[key]=(dep,best,0 if a0<best<b else 2 if best<=a0 else 1,bm)
  return best
-def choose(B,side,nc,legal):
- ms=moves(B,side)
- ND[0]=0;KL.clear();chosen=ms[0]
+def C(L,side,nc,legal):
+ ms=M(L,side)
+ ND[0]=0;chosen=ms[0]
  try:
   for dep in range(1,40):
    a=-10**9;cur=None
-   for m in order(B,ms,chosen):
-    st=do(B,m)
-    v=-S(B,1-side,dep-1,-10**9,-a,0 if m[1] else nc+1,1)
-    undo(B,m,st)
+   for m in O(ms,chosen):
+    au(L,side,m,0)
+    v=-S(L,1-side,dep-1,-10**9,-a,0 if m[1]|m[2] else nc+1,1)
+    au(L,side,m,1)
     if v>a: a,cur=v,m
-   if cur: chosen=cur
+   chosen=cur or chosen
  except TO: pass
  s="".join(NM[q] for q in chosen[0])
  return s if s in legal else legal[0]
-def post(route,obj):
- q=R.Request(E+route,data=json.dumps(obj).encode(),headers={"Content-Type":"application/json"})
+def P(r,o):
+ q=R.Request(E+r,data=json.dumps(o).encode(),headers={"Content-Type":"application/json"})
  return json.loads(R.urlopen(q).read())
-while True:
- st=post("/game",{})
- if st.get("status")=="done": break
- while st.get("status")=="your_move":
+while 1:
+ st=P("/game",{})
+ if st["status"]=="done": break
+ while st["status"]=="your_move":
   ps=st["position"].split()
-  B=[{".":0,"b":1,"B":2,"w":3,"W":4}[c] for c in ps[0]]
-  side=0 if ps[1]=="b" else 1
-  mv=choose(B,side,int(ps[2]),st["legal_moves"])
-  try: st=post("/move",{"game":st["game"],"move":mv})
-  except Exception: st=post("/move",{"game":st["game"],"move":st["legal_moves"][0]})
+  B=[0,0,0,0]
+  for i,c in enumerate(ps[0]): B["bBWw".find(c)]|=(1<<i)*(c!=".")
+  lm=st["legal_moves"]
+  mv=C(B,ps[1]=="w",int(ps[2]),lm)
+  try: st=P("/move",{"game":st["game"],"move":mv})
+  except Exception: st=P("/move",{"game":st["game"],"move":lm[0]})

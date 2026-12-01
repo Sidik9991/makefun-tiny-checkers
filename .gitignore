@@ -4,3 +4,4 @@ kit.tar.gz
 .tmp/
 transcripts.tar.gz
 muse-usage.jsonl
+BUILD-STATUS.md
