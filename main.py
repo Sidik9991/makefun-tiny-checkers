@@ -93,6 +93,7 @@ def S(L,side,dep,a,b,nc,ply):
  return best
 def C(L,side,nc,legal):
  ms=M(L,side)
+ if not ms: return legal[0]
  ND[0]=0;chosen=ms[0]
  try:
   for dep in range(1,40):
@@ -115,7 +116,7 @@ while 1:
  while st["status"]=="your_move":
   ps=st["position"].split()
   B=[0,0,0,0]
-  for i,c in enumerate(ps[0]): B["bBWw".find(c)]|=(1<<i)*(c!=".")
+  for i,c in enumerate(ps[0]): B["bBwW".find(c)]|=(1<<i)*(c!=".")
   lm=st["legal_moves"]
   mv=C(B,ps[1]=="w",int(ps[2]),lm)
   try: st=P("/move",{"game":st["game"],"move":mv})
